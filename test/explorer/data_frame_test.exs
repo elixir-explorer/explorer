@@ -4261,6 +4261,16 @@ defmodule Explorer.DataFrameTest do
                %{a: [1, 1, 2, 3, 3], c: ["a", nil, nil, "a", nil], counts: [2, 1, 1, 1, 1]}
     end
 
+    test "counts rows where the first column is nil" do
+      df = DF.new(a: ["x", "x", "x", "y", "y", "z"], b: [nil, nil, nil, 1, 1, nil])
+
+      assert DF.frequencies(df, [:b, :a], stable: true) |> DF.to_columns(atom_keys: true) ==
+               %{b: [nil, 1, nil], a: ["x", "y", "z"], counts: [3, 2, 1]}
+
+      assert DF.frequencies(df, [:b], stable: true) |> DF.to_columns(atom_keys: true) ==
+               %{b: [nil, 1], counts: [4, 2]}
+    end
+
     test "invalid columns args" do
       assert_raise ArgumentError,
                    ~r/cannot be empty/,
