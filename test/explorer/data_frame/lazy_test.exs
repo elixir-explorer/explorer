@@ -1055,6 +1055,24 @@ defmodule Explorer.DataFrame.LazyTest do
     end
   end
 
+  describe "frequencies/3" do
+    test "counts rows where the first column is nil" do
+      df = DF.new(a: ["x", "x", "x", "y", "y", "z"], b: [nil, nil, nil, 1, 1, nil])
+      ldf = DF.lazy(df)
+
+      ldf1 = DF.frequencies(ldf, [:b, :a], stable: true)
+      df1 = DF.collect(ldf1)
+
+      assert DF.to_columns(df1, atom_keys: true) ==
+               %{b: [nil, 1, nil], a: ["x", "y", "z"], counts: [3, 2, 1]}
+
+      ldf2 = DF.frequencies(ldf, [:b], stable: true)
+      df2 = DF.collect(ldf2)
+
+      assert DF.to_columns(df2, atom_keys: true) == %{b: [nil, 1], counts: [4, 2]}
+    end
+  end
+
   describe "relocate/3" do
     test "with multiple columns" do
       ldf =
