@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that Polars has deprecated. This printed a deprecation warning and will be
   removed in Polars 2.0. Dates are still parsed as ISO 8601, and anything
   else becomes `nil`.
+- `Explorer.DataFrame.frequencies/3` no longer gives a count of `0` to rows with
+  `nil` in the first of the given columns [#1174](https://github.com/elixir-explorer/explorer/pull/1174)
 
 ## [v0.13.0] - 2026-09-28
 
