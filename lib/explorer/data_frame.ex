@@ -6852,7 +6852,7 @@ defmodule Explorer.DataFrame do
 
     df
     |> group_by(columns, opts)
-    |> summarise_with(&[counts: Series.count(&1[col])])
+    |> summarise_with(&[counts: Series.size(&1[col])])
     |> sort_with(&[desc: &1[:counts]], opts)
   end
 
