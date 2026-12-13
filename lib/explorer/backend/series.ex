@@ -100,6 +100,7 @@ defmodule Explorer.Backend.Series do
   @callback is_unique(s) :: s | lazy_s()
   @callback is_duplicated(s) :: s | lazy_s()
   @callback diff(s, n :: integer(), null_behavior :: :ignore | :drop) :: s | lazy_s()
+  @callback pct_change(s, n :: integer()) :: s | lazy_s()
 
   # Cumulative
 
@@ -125,6 +126,7 @@ defmodule Explorer.Backend.Series do
   @callback log(argument :: s) :: s
   @callback log(argument :: s, base :: float()) :: s
   @callback exp(s) :: s
+  @callback log1p(s) :: s
   @callback abs(s) :: s
   @callback sign(s) :: s
   @callback clip(s, number(), number()) :: s
@@ -308,6 +310,8 @@ defmodule Explorer.Backend.Series do
   @callback contains(s, String.t()) :: s
   @callback starts_with(s, String.t()) :: s
   @callback ends_with(s, String.t()) :: s
+  @callback strip_prefix(s, String.t()) :: s
+  @callback strip_suffix(s, String.t()) :: s
   @callback upcase(s) :: s
   @callback downcase(s) :: s
   @callback replace(s, String.t(), String.t()) :: s
@@ -332,6 +336,9 @@ defmodule Explorer.Backend.Series do
 
   @callback year(s) :: s
   @callback month(s) :: s
+  @callback days_in_month(s) :: s
+  @callback beginning_of_month(s) :: s
+  @callback end_of_month(s) :: s
   @callback day_of_month(s) :: s
   @callback is_leap_year(s) :: s
   @callback quarter_of_year(s) :: s

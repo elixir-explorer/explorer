@@ -4457,6 +4457,20 @@ defmodule Explorer.SeriesTest do
       assert Series.to_list(ns) == [~N[2023-08-29T17:39:43.000000]]
     end
 
+    test "string series to date" do
+      s = Series.from_list(["2022-12-01", "1960-01-31", nil])
+      s1 = Series.cast(s, :date)
+
+      assert Series.dtype(s1) == :date
+      assert Series.to_list(s1) == [~D[2022-12-01], ~D[1960-01-31], nil]
+    end
+
+    test "string series to date gives nil for strings that are not ISO 8601 dates" do
+      s = Series.from_list(["01/02/2022", "not a date", ""])
+
+      assert Series.to_list(Series.cast(s, :date)) == [nil, nil, nil]
+    end
+
     test "no-op with the same dtype" do
       s = Series.from_list([1, 2, 3])
       s1 = Series.cast(s, :integer)
@@ -7068,6 +7082,326 @@ defmodule Explorer.SeriesTest do
       assert_raise ArgumentError,
                    ~r/Explorer\.Series\.ends_with\/2 not implemented for dtype \{:s, 64\}/,
                    fn -> Series.ends_with(s, "a") end
+    end
+  end
+
+  describe "strip_prefix/2 and strip_suffix/2" do
+    test "removes a literal prefix or suffix" do
+      prices = Series.from_list(["$100", "$25", "€30"])
+      assert Series.to_list(Series.strip_prefix(prices, "$")) == ["100", "25", "€30"]
+
+      files = Series.from_list(["report.csv", "data.csv", "notes.txt"])
+      assert Series.to_list(Series.strip_suffix(files, ".csv")) == ["report", "data", "notes.txt"]
+    end
+
+    test "removes the prefix or suffix at most once" do
+      prefixed = Series.from_list(["$$5"])
+      assert Series.to_list(Series.strip_prefix(prefixed, "$")) == ["$5"]
+
+      suffixed = Series.from_list(["a.csv.csv"])
+      assert Series.to_list(Series.strip_suffix(suffixed, ".csv")) == ["a.csv"]
+    end
+
+    test "treats the argument as a literal, not a set of characters" do
+      s = Series.from_list(["https://shop.com", "http://a.io", "https://"])
+
+      assert Series.to_list(Series.strip_prefix(s, "https://")) == ["shop.com", "http://a.io", ""]
+    end
+
+    test "leaves strings unchanged for an empty prefix or suffix" do
+      s = Series.from_list(["abc"])
+
+      assert Series.to_list(Series.strip_prefix(s, "")) == ["abc"]
+      assert Series.to_list(Series.strip_suffix(s, "")) == ["abc"]
+    end
+
+    test "propagates nil and keeps the string dtype" do
+      s = Series.from_list(["abc", nil])
+
+      stripped = Series.strip_prefix(s, "a")
+      assert Series.dtype(stripped) == :string
+      assert Series.to_list(stripped) == ["bc", nil]
+
+      assert Series.to_list(Series.strip_suffix(s, "c")) == ["ab", nil]
+    end
+
+    test "should work inside a mutation" do
+      df = DataFrame.new(p: ["$100", "$25"])
+
+      assert DataFrame.mutate_with(df, fn ldf -> [n: Series.strip_prefix(ldf["p"], "$")] end)
+             |> DataFrame.to_columns(atom_keys: true) == %{
+               p: ["$100", "$25"],
+               n: ["100", "25"]
+             }
+    end
+
+    test "should raise for unsupported dtypes" do
+      s = Series.from_list([1, 2])
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.strip_prefix\/2 not implemented/,
+                   fn -> Series.strip_prefix(s, "a") end
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.strip_suffix\/2 not implemented/,
+                   fn -> Series.strip_suffix(s, "a") end
+    end
+  end
+
+  describe "days_in_month/1" do
+    test "with dates, including leap years" do
+      s = Series.from_list([~D[2024-01-15], ~D[2024-02-10], ~D[2023-02-10], ~D[2024-04-01], nil])
+      days = Series.days_in_month(s)
+
+      assert Series.dtype(days) == {:s, 8}
+      assert Series.to_list(days) == [31, 29, 28, 30, nil]
+    end
+
+    test "with naive datetimes" do
+      s = Series.from_list([~N[2024-02-15 12:00:00], ~N[2023-12-31 23:59:59], nil])
+
+      assert Series.to_list(Series.days_in_month(s)) == [29, 31, nil]
+    end
+
+    test "should work inside a mutation" do
+      df = DataFrame.new(date: [~D[2024-02-10], ~D[2024-03-10]])
+
+      assert DataFrame.mutate_with(df, fn ldf -> [days: Series.days_in_month(ldf["date"])] end)
+             |> DataFrame.to_columns(atom_keys: true) == %{
+               date: [~D[2024-02-10], ~D[2024-03-10]],
+               days: [29, 31]
+             }
+    end
+
+    test "should raise for unsupported dtypes" do
+      s = Series.from_list(["2024-02-10"])
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.days_in_month\/1 not implemented/,
+                   fn -> Series.days_in_month(s) end
+    end
+  end
+
+  describe "log1p/1" do
+    test "with integers" do
+      s = Series.from_list([0, 1, 2, nil])
+      result = Series.log1p(s)
+
+      assert Series.dtype(result) == {:f, 64}
+      assert Series.to_list(result) == [0.0, 0.6931471805599453, 1.0986122886681098, nil]
+    end
+
+    test "keeps {:f, 32}" do
+      s = Series.from_list([0.0, 1.0], dtype: {:f, 32})
+      result = Series.log1p(s)
+
+      assert Series.dtype(result) == {:f, 32}
+      [zero, one] = Series.to_list(result)
+      assert zero == 0.0
+      assert_in_delta one, 0.6931472, 1.0e-6
+    end
+
+    test "with decimals" do
+      s = Series.from_list([Decimal.new("0"), Decimal.new("1")])
+      result = Series.log1p(s)
+
+      assert Series.dtype(result) == {:f, 64}
+      assert Series.to_list(result) == [0.0, 0.6931471805599453]
+    end
+
+    test "is precise for values close to zero" do
+      s = Series.from_list([1.0e-10])
+
+      assert Series.to_list(Series.log1p(s)) == [9.999999999500001e-11]
+    end
+
+    test "returns non-finite values at and below -1" do
+      s = Series.from_list([-1.0, -2.0])
+
+      assert Series.to_list(Series.log1p(s)) == [:neg_infinity, :nan]
+    end
+
+    test "declares the same dtype in a lazy context as Polars computes" do
+      df =
+        DataFrame.new(
+          a: Series.from_list([0.0, 1.0], dtype: {:f, 32}),
+          b: Series.from_list([0, 1])
+        )
+
+      result =
+        DataFrame.mutate_with(df, fn ldf ->
+          a = Series.log1p(ldf["a"])
+          b = Series.log1p(ldf["b"])
+
+          assert Series.dtype(a) == {:f, 32}
+          assert Series.dtype(b) == {:f, 64}
+
+          [a_log1p: a, b_log1p: b]
+        end)
+
+      assert DataFrame.dtypes(result)["a_log1p"] == {:f, 32}
+      assert DataFrame.dtypes(result)["b_log1p"] == {:f, 64}
+    end
+
+    test "should raise for unsupported dtypes" do
+      s = Series.from_list(["a", "b"])
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.log1p\/1 not implemented for dtype :string/,
+                   fn -> Series.log1p(s) end
+    end
+  end
+
+  describe "pct_change/2" do
+    test "with the default options" do
+      s = Series.from_list([10, 20, 15, 30])
+      changed = Series.pct_change(s)
+
+      assert Series.dtype(changed) == {:f, 64}
+      assert Series.to_list(changed) == [nil, 1.0, -0.25, 1.0]
+    end
+
+    test "with a custom :n" do
+      s = Series.from_list([10, 20, 15, 30])
+
+      assert Series.to_list(Series.pct_change(s, n: 2)) == [nil, nil, 0.5, 0.5]
+    end
+
+    test "with a negative :n looks forward" do
+      s = Series.from_list([10, 20, 15, 30])
+
+      assert Series.to_list(Series.pct_change(s, n: -1)) == [-0.5, 0.3333333333333333, -0.5, nil]
+    end
+
+    test "a nil affects its own result and the next one" do
+      s = Series.from_list([10, nil, 12, 18])
+
+      assert Series.to_list(Series.pct_change(s)) == [nil, nil, nil, 0.5]
+    end
+
+    test "returns non-finite values for a change from zero" do
+      s = Series.from_list([0, 5, 0, 0])
+
+      assert Series.to_list(Series.pct_change(s)) == [nil, :infinity, -1.0, :nan]
+    end
+
+    test "keeps {:f, 32}" do
+      s = Series.from_list([1.0, 2.0], dtype: {:f, 32})
+      changed = Series.pct_change(s)
+
+      assert Series.dtype(changed) == {:f, 32}
+      assert Series.to_list(changed) == [nil, 1.0]
+    end
+
+    test "casts unsigned integers and decimals to {:f, 64}" do
+      unsigned = Series.pct_change(Series.from_list([10, 5], dtype: :u8))
+      assert Series.dtype(unsigned) == {:f, 64}
+      assert Series.to_list(unsigned) == [nil, -0.5]
+
+      decimals = Series.pct_change(Series.from_list([Decimal.new("10"), Decimal.new("15")]))
+      assert Series.dtype(decimals) == {:f, 64}
+      assert Series.to_list(decimals) == [nil, 0.5]
+    end
+
+    test "declares the same dtype in a lazy context as Polars computes" do
+      df =
+        DataFrame.new(
+          a: Series.from_list([1.0, 2.0], dtype: {:f, 32}),
+          b: Series.from_list([1, 2])
+        )
+
+      result =
+        DataFrame.mutate_with(df, fn ldf ->
+          a = Series.pct_change(ldf["a"])
+          b = Series.pct_change(ldf["b"])
+
+          assert Series.dtype(a) == {:f, 32}
+          assert Series.dtype(b) == {:f, 64}
+
+          [a_change: a, b_change: b]
+        end)
+
+      assert DataFrame.dtypes(result)["a_change"] == {:f, 32}
+      assert DataFrame.dtypes(result)["b_change"] == {:f, 64}
+    end
+
+    test "is calculated within each group" do
+      df = DataFrame.new(g: ["x", "x", "y", "y"], v: [10, 20, 100, 150])
+
+      result =
+        df
+        |> DataFrame.group_by("g")
+        |> DataFrame.mutate_with(fn ldf -> [change: Series.pct_change(ldf["v"])] end)
+
+      assert DataFrame.to_columns(result, atom_keys: true).change == [nil, 1.0, nil, 0.5]
+    end
+
+    test "should raise for unsupported dtypes" do
+      s = Series.from_list(["a", "b"])
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.pct_change\/2 not implemented for dtype :string/,
+                   fn -> Series.pct_change(s) end
+    end
+  end
+
+  describe "beginning_of_month/1 and end_of_month/1" do
+    test "with dates, including leap years" do
+      s = Series.from_list([~D[2024-02-15], ~D[2024-12-31], ~D[2023-02-01], nil])
+
+      starts = Series.beginning_of_month(s)
+      assert Series.dtype(starts) == :date
+      assert Series.to_list(starts) == [~D[2024-02-01], ~D[2024-12-01], ~D[2023-02-01], nil]
+
+      ends = Series.end_of_month(s)
+      assert Series.dtype(ends) == :date
+      assert Series.to_list(ends) == [~D[2024-02-29], ~D[2024-12-31], ~D[2023-02-28], nil]
+    end
+
+    test "with naive datetimes, keeping the time of day" do
+      s = Series.from_list([~N[2024-02-15 12:30:00], ~N[2023-11-30 23:59:59], nil])
+
+      assert Series.dtype(Series.beginning_of_month(s)) == {:naive_datetime, :microsecond}
+
+      assert Series.to_list(Series.beginning_of_month(s)) == [
+               ~N[2024-02-01 12:30:00.000000],
+               ~N[2023-11-01 23:59:59.000000],
+               nil
+             ]
+
+      assert Series.to_list(Series.end_of_month(s)) == [
+               ~N[2024-02-29 12:30:00.000000],
+               ~N[2023-11-30 23:59:59.000000],
+               nil
+             ]
+    end
+
+    test "should work inside a mutation" do
+      df = DataFrame.new(d: [~D[2024-02-15], ~D[2024-03-10]])
+
+      assert DataFrame.mutate_with(df, fn ldf -> [s: Series.beginning_of_month(ldf["d"])] end)
+             |> DataFrame.to_columns(atom_keys: true) == %{
+               d: [~D[2024-02-15], ~D[2024-03-10]],
+               s: [~D[2024-02-01], ~D[2024-03-01]]
+             }
+
+      assert DataFrame.mutate_with(df, fn ldf -> [e: Series.end_of_month(ldf["d"])] end)
+             |> DataFrame.to_columns(atom_keys: true) == %{
+               d: [~D[2024-02-15], ~D[2024-03-10]],
+               e: [~D[2024-02-29], ~D[2024-03-31]]
+             }
+    end
+
+    test "should raise for unsupported dtypes" do
+      s = Series.from_list(["2024-02-15"])
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.beginning_of_month\/1 not implemented/,
+                   fn -> Series.beginning_of_month(s) end
+
+      assert_raise ArgumentError,
+                   ~r/Explorer\.Series\.end_of_month\/1 not implemented/,
+                   fn -> Series.end_of_month(s) end
     end
   end
 

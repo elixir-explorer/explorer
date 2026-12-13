@@ -1471,6 +1471,36 @@ pub fn s_ends_with(s: ExSeries, suffix: &str) -> Result<ExSeries, ExplorerError>
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_strip_prefix(s: ExSeries, prefix: &str) -> Result<ExSeries, ExplorerError> {
+    let series = s
+        .clone_inner()
+        .into_frame()
+        .lazy()
+        .select([col(s.name().clone()).str().strip_prefix(prefix.lit())])
+        .collect()?
+        .column(s.name())?
+        .as_materialized_series()
+        .clone();
+
+    Ok(ExSeries::new(series))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_strip_suffix(s: ExSeries, suffix: &str) -> Result<ExSeries, ExplorerError> {
+    let series = s
+        .clone_inner()
+        .into_frame()
+        .lazy()
+        .select([col(s.name().clone()).str().strip_suffix(suffix.lit())])
+        .collect()?
+        .column(s.name())?
+        .as_materialized_series()
+        .clone();
+
+    Ok(ExSeries::new(series))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
 pub fn s_upcase(s1: ExSeries) -> Result<ExSeries, ExplorerError> {
     Ok(ExSeries::new(s1.str()?.to_uppercase().into()))
 }
@@ -1628,6 +1658,43 @@ pub fn s_month(s: ExSeries) -> Result<ExSeries, ExplorerError> {
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_days_in_month(s: ExSeries) -> Result<ExSeries, ExplorerError> {
+    let s1 = s.days_in_month()?.into_series();
+
+    Ok(ExSeries::new(s1))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_beginning_of_month(s: ExSeries) -> Result<ExSeries, ExplorerError> {
+    let series = s
+        .clone_inner()
+        .into_frame()
+        .lazy()
+        .select([col(s.name().clone()).dt().month_start()])
+        .collect()?
+        .column(s.name())?
+        .as_materialized_series()
+        .clone();
+
+    Ok(ExSeries::new(series))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_end_of_month(s: ExSeries) -> Result<ExSeries, ExplorerError> {
+    let series = s
+        .clone_inner()
+        .into_frame()
+        .lazy()
+        .select([col(s.name().clone()).dt().month_end()])
+        .collect()?
+        .column(s.name())?
+        .as_materialized_series()
+        .clone();
+
+    Ok(ExSeries::new(series))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
 pub fn s_day_of_month(s: ExSeries) -> Result<ExSeries, ExplorerError> {
     let s1 = s.day()?.into_series();
 
@@ -1726,6 +1793,14 @@ pub fn s_strptime(
             &StringChunked::from_iter(std::iter::once("earliest")),
         )?
         .into_series();
+    Ok(ExSeries::new(s1))
+}
+
+// Polars deprecated casting strings to dates. This parses the same ISO 8601
+// dates the cast did, and gives nil for anything else, as the cast did.
+#[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_str_to_date(s: ExSeries) -> Result<ExSeries, ExplorerError> {
+    let s1 = s.str()?.as_date(Some("%Y-%m-%d"), false)?.into_series();
     Ok(ExSeries::new(s1))
 }
 
@@ -2056,6 +2131,13 @@ pub fn s_diff(
 ) -> Result<ExSeries, ExplorerError> {
     let diffed = polars_ops::prelude::diff(&series.clone_inner(), n, null_behavior.into())?;
     Ok(ExSeries::new(diffed))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_pct_change(series: ExSeries, n: i64) -> Result<ExSeries, ExplorerError> {
+    let n = Series::new("n".into(), [n]);
+    let changed = polars_ops::prelude::pct_change(&series.clone_inner(), &n)?;
+    Ok(ExSeries::new(changed))
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]

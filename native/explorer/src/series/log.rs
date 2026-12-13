@@ -45,3 +45,8 @@ pub fn s_log_natural(s: ExSeries) -> Result<ExSeries, ExplorerError> {
 pub fn s_exp(s: ExSeries) -> Result<ExSeries, ExplorerError> {
     Ok(ExSeries::new(s.exp()))
 }
+
+#[rustler::nif(schedule = "DirtyCpu")]
+pub fn s_log1p(s: ExSeries) -> Result<ExSeries, ExplorerError> {
+    Ok(ExSeries::new(s.log1p()))
+}

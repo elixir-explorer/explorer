@@ -63,8 +63,11 @@ features = [
   "log",
   "mode",
   "moment",
+  "month_end",
+  "month_start",
   "parquet",
   "partition_by",
+  "pct_change",
   "peaks",
   "performant",
   "pivot",
@@ -102,6 +105,7 @@ features = [
   "index_of",
   "is_unique",
   "moment",
+  "pct_change",
   "rle",
 ]
 

@@ -47,6 +47,7 @@ defmodule Explorer.Backend.LazySeries do
     log: 1,
     log: 2,
     exp: 1,
+    log1p: 1,
     fill_missing_with_value: 2,
     fill_missing_with_strategy: 2,
     format: 1,
@@ -59,6 +60,7 @@ defmodule Explorer.Backend.LazySeries do
     is_unique: 1,
     is_duplicated: 1,
     diff: 3,
+    pct_change: 2,
     strptime: 2,
     strftime: 2,
     clip_float: 3,
@@ -137,6 +139,8 @@ defmodule Explorer.Backend.LazySeries do
     contains: 2,
     starts_with: 2,
     ends_with: 2,
+    strip_prefix: 2,
+    strip_suffix: 2,
     re_contains: 2,
     replace: 3,
     re_replace: 3,
@@ -161,6 +165,9 @@ defmodule Explorer.Backend.LazySeries do
     # Date functions
     year: 1,
     month: 1,
+    days_in_month: 1,
+    beginning_of_month: 1,
+    end_of_month: 1,
     day_of_month: 1,
     is_leap_year: 1,
     quarter_of_year: 1,
@@ -721,6 +728,27 @@ defmodule Explorer.Backend.LazySeries do
   end
 
   @impl true
+  def days_in_month(%Series{} = s) do
+    data = new(:days_in_month, [lazy_series!(s)], {:s, 8})
+
+    Backend.Series.new(data, {:s, 8})
+  end
+
+  @impl true
+  def beginning_of_month(%Series{} = s) do
+    data = new(:beginning_of_month, [lazy_series!(s)], s.dtype)
+
+    Backend.Series.new(data, s.dtype)
+  end
+
+  @impl true
+  def end_of_month(%Series{} = s) do
+    data = new(:end_of_month, [lazy_series!(s)], s.dtype)
+
+    Backend.Series.new(data, s.dtype)
+  end
+
+  @impl true
   def day_of_month(%Series{} = s) do
     data = new(:day_of_month, [lazy_series!(s)], {:s, 8})
 
@@ -940,6 +968,20 @@ defmodule Explorer.Backend.LazySeries do
   end
 
   @impl true
+  def log1p(%Series{} = series) do
+    dtype = float_result_dtype(series.dtype)
+    data = new(:log1p, [lazy_series!(series)], dtype)
+
+    Backend.Series.new(data, dtype)
+  end
+
+  # Mirrors the output dtype that Polars computes for `log1p` and
+  # `pct_change`: `{:f, 32}` is kept, and every other numeric dtype
+  # becomes `{:f, 64}`.
+  defp float_result_dtype({:f, 32}), do: {:f, 32}
+  defp float_result_dtype(_dtype), do: {:f, 64}
+
+  @impl true
   def abs(%Series{} = series) do
     data = new(:abs, [lazy_series!(series)], series.dtype)
 
@@ -1136,6 +1178,20 @@ defmodule Explorer.Backend.LazySeries do
     data = new(:ends_with, [lazy_series!(series), suffix], :boolean)
 
     Backend.Series.new(data, :boolean)
+  end
+
+  @impl true
+  def strip_prefix(series, prefix) do
+    data = new(:strip_prefix, [lazy_series!(series), prefix], :string)
+
+    Backend.Series.new(data, :string)
+  end
+
+  @impl true
+  def strip_suffix(series, suffix) do
+    data = new(:strip_suffix, [lazy_series!(series), suffix], :string)
+
+    Backend.Series.new(data, :string)
   end
 
   @impl true
@@ -1344,6 +1400,18 @@ defmodule Explorer.Backend.LazySeries do
   defp diff_dtype({:u, 8}), do: {:s, 16}
   defp diff_dtype({:decimal, _precision, scale}), do: {:decimal, 38, scale}
   defp diff_dtype(dtype), do: dtype
+
+  @impl true
+  def pct_change(series, n) do
+    args = [lazy_series!(series), n]
+
+    if aggregations?(args), do: raise_agg_inside_window(:pct_change)
+
+    dtype = float_result_dtype(series.dtype)
+    data = new(:pct_change, args, dtype, false)
+
+    Backend.Series.new(data, dtype)
+  end
 
   @impl true
   def count_matches(series, substring) do
