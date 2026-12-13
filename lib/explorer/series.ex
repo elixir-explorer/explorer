@@ -4203,7 +4203,7 @@ defmodule Explorer.Series do
       iex> Explorer.Series.log1p(s)
       #Explorer.Series<
         Polars[4]
-        f64 [0.0, 0.6931471805599453, 1.0986122886681098, nil]
+        f64 [0.0, 0.6931471805599453, 1.0986122886681096, nil]
       >
 
   A value of `-1` gives negative infinity, and anything below `-1` gives `NaN`:

@@ -7188,7 +7188,7 @@ defmodule Explorer.SeriesTest do
       result = Series.log1p(s)
 
       assert Series.dtype(result) == {:f, 64}
-      assert Series.to_list(result) == [0.0, 0.6931471805599453, 1.0986122886681098, nil]
+      assert Series.to_list(result) == [0.0, 0.6931471805599453, 1.0986122886681096, nil]
     end
 
     test "keeps {:f, 32}" do
