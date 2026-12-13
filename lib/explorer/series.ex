@@ -3374,6 +3374,78 @@ defmodule Explorer.Series do
   def diff(%Series{dtype: dtype}, _),
     do: dtype_error("diff/2", dtype, @numeric_or_temporal_dtypes)
 
+  @doc """
+  Calculates the percentage change between consecutive values, as a fraction.
+
+  Each value becomes `(current - previous) / previous`, where `previous` is the
+  value `n` rows earlier, so a change from 10 to 15 is `0.5`.
+
+  Because this function depends on the order of the rows, it may be necessary
+  to sort your data frame prior to running this function to get the results
+  that you desire. When used inside `Explorer.DataFrame.mutate/2` on a grouped
+  data frame, the change is calculated within each group.
+
+  The first `n` values are `nil`. A `nil` value makes its own result `nil`,
+  and the result `n` rows later too. A change from zero is infinite, and a
+  change from zero to zero is `NaN`.
+
+  The resulting series is `{:f, 32}` for a `{:f, 32}` input, and `{:f, 64}`
+  for every other dtype.
+
+  ## Options
+
+    * `:n` - The number of rows to look back. Defaults to `1`. A negative
+      value looks forward instead.
+
+  ## Supported dtypes
+
+    * floats: #{Shared.inspect_dtypes(@float_dtypes, backticks: true)}
+    * integers: #{Shared.inspect_dtypes(@integer_types, backticks: true)}
+    * `:decimal` - returns f64 series.
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list([10, 20, 15, 30])
+      iex> Explorer.Series.pct_change(s)
+      #Explorer.Series<
+        Polars[4]
+        f64 [nil, 1.0, -0.25, 1.0]
+      >
+
+  Compare against the value two rows earlier with `:n`:
+
+      iex> s = Explorer.Series.from_list([10, 20, 15, 30])
+      iex> Explorer.Series.pct_change(s, n: 2)
+      #Explorer.Series<
+        Polars[4]
+        f64 [nil, nil, 0.5, 0.5]
+      >
+
+  A `nil` affects its own result and the next one:
+
+      iex> s = Explorer.Series.from_list([10, nil, 12, 18])
+      iex> Explorer.Series.pct_change(s)
+      #Explorer.Series<
+        Polars[4]
+        f64 [nil, nil, nil, 0.5]
+      >
+
+      iex> s = Explorer.Series.from_list(["a", "b"])
+      iex> Explorer.Series.pct_change(s)
+      ** (ArgumentError) Explorer.Series.pct_change/2 not implemented for dtype :string. Valid dtypes are {:f, 32}, {:f, 64}, {:s, 8}, {:s, 16}, {:s, 32}, {:s, 64}, {:u, 8}, {:u, 16}, {:u, 32} and {:u, 64}
+  """
+  @doc type: :window
+  @spec pct_change(series :: Series.t(), opts :: Keyword.t()) :: Series.t()
+  def pct_change(series, opts \\ [])
+
+  def pct_change(%Series{dtype: dtype} = series, opts) when is_numeric_dtype(dtype) do
+    opts = Keyword.validate!(opts, n: 1)
+    apply_series(series, :pct_change, [opts[:n]])
+  end
+
+  def pct_change(%Series{dtype: dtype}, _),
+    do: dtype_error("pct_change/2", dtype, @numeric_dtypes)
+
   # Cumulative
 
   @doc """
@@ -4108,6 +4180,52 @@ defmodule Explorer.Series do
   @doc type: :element_wise
   @spec exp(Series.t()) :: Series.t()
   def exp(%Series{} = series), do: apply_series(series, :exp, [])
+
+  @doc """
+  Calculates the natural logarithm of one plus each value, `ln(1 + x)`.
+
+  Prefer this over adding 1 and calling `log/1` when values are close to
+  zero, where adding 1 first loses precision. It is also defined at zero,
+  which makes it a common transform for counts and other non-negative data.
+
+  The resulting series is `{:f, 32}` for a `{:f, 32}` input, and `{:f, 64}`
+  for every other dtype.
+
+  ## Supported dtypes
+
+    * floats: #{Shared.inspect_dtypes(@float_dtypes, backticks: true)}
+    * integers: #{Shared.inspect_dtypes(@integer_types, backticks: true)}
+    * `:decimal` - returns f64 series.
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list([0, 1, 2, nil])
+      iex> Explorer.Series.log1p(s)
+      #Explorer.Series<
+        Polars[4]
+        f64 [0.0, 0.6931471805599453, 1.0986122886681096, nil]
+      >
+
+  A value of `-1` gives negative infinity, and anything below `-1` gives `NaN`:
+
+      iex> s = Explorer.Series.from_list([-1.0, -2.0])
+      iex> Explorer.Series.log1p(s)
+      #Explorer.Series<
+        Polars[2]
+        f64 [-Inf, NaN]
+      >
+
+      iex> s = Explorer.Series.from_list(["a", "b"])
+      iex> Explorer.Series.log1p(s)
+      ** (ArgumentError) Explorer.Series.log1p/1 not implemented for dtype :string. Valid dtypes are {:f, 32}, {:f, 64}, {:s, 8}, {:s, 16}, {:s, 32}, {:s, 64}, {:u, 8}, {:u, 16}, {:u, 32} and {:u, 64}
+  """
+  @doc type: :element_wise
+  @spec log1p(Series.t()) :: Series.t()
+  def log1p(%Series{dtype: dtype} = series) when is_numeric_dtype(dtype),
+    do: apply_series(series, :log1p, [])
+
+  def log1p(%Series{dtype: dtype}),
+    do: dtype_error("log1p/1", dtype, @numeric_dtypes)
 
   @doc """
   Element-wise integer division.
@@ -6090,6 +6208,72 @@ defmodule Explorer.Series do
   def ends_with(%Series{dtype: dtype}, _), do: dtype_error("ends_with/2", dtype, [:string])
 
   @doc """
+  Removes a prefix from the start of each string.
+
+  The prefix is matched literally and removed at most once. Strings that do
+  not start with it are returned unchanged.
+
+  This differs from `lstrip/2`, which removes any leading run of the
+  characters in its argument, in any order:
+
+      iex> s = Explorer.Series.from_list(["https://shop.com"])
+      iex> Explorer.Series.lstrip(s, "https://")
+      #Explorer.Series<
+        Polars[1]
+        string ["op.com"]
+      >
+
+      iex> s = Explorer.Series.from_list(["https://shop.com"])
+      iex> Explorer.Series.strip_prefix(s, "https://")
+      #Explorer.Series<
+        Polars[1]
+        string ["shop.com"]
+      >
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list(["$100", "$25", "€30", nil])
+      iex> Explorer.Series.strip_prefix(s, "$")
+      #Explorer.Series<
+        Polars[4]
+        string ["100", "25", "€30", nil]
+      >
+  """
+  @doc type: :string_wise
+  @spec strip_prefix(Series.t(), String.t()) :: Series.t()
+  def strip_prefix(%Series{dtype: :string} = series, prefix)
+      when K.is_binary(prefix),
+      do: apply_series(series, :strip_prefix, [prefix])
+
+  def strip_prefix(%Series{dtype: dtype}, _),
+    do: dtype_error("strip_prefix/2", dtype, [:string])
+
+  @doc """
+  Removes a suffix from the end of each string.
+
+  The suffix is matched literally and removed at most once. Strings that do
+  not end with it are returned unchanged. See `strip_prefix/2` for how this
+  differs from `rstrip/2`.
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list(["report.csv", "data.csv", "notes.txt", nil])
+      iex> Explorer.Series.strip_suffix(s, ".csv")
+      #Explorer.Series<
+        Polars[4]
+        string ["report", "data", "notes.txt", nil]
+      >
+  """
+  @doc type: :string_wise
+  @spec strip_suffix(Series.t(), String.t()) :: Series.t()
+  def strip_suffix(%Series{dtype: :string} = series, suffix)
+      when K.is_binary(suffix),
+      do: apply_series(series, :strip_suffix, [suffix])
+
+  def strip_suffix(%Series{dtype: dtype}, _),
+    do: dtype_error("strip_suffix/2", dtype, [:string])
+
+  @doc """
   Detects whether a string matches a pattern.
 
   > ### Notice {: .warning}
@@ -6853,6 +7037,101 @@ defmodule Explorer.Series do
 
   def month(%Series{dtype: dtype}),
     do: super_dtype_error("month/1", dtype, [:date, :datetime, :naive_datetime])
+
+  @doc """
+  Returns the number of days in the month of each value. The return value ranges from 28 to 31.
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list([~D[2024-01-15], ~D[2024-02-10], ~D[2023-02-10], ~D[2024-04-01], nil])
+      iex> Explorer.Series.days_in_month(s)
+      #Explorer.Series<
+        Polars[5]
+        s8 [31, 29, 28, 30, nil]
+      >
+
+  It can also be called on a datetime series.
+
+      iex> s = Explorer.Series.from_list([~N[2024-02-15 12:00:00], ~N[2023-12-31 23:59:59], nil])
+      iex> Explorer.Series.days_in_month(s)
+      #Explorer.Series<
+        Polars[3]
+        s8 [29, 31, nil]
+      >
+  """
+  @doc type: :datetime_wise
+  @spec days_in_month(Series.t()) :: Series.t()
+  def days_in_month(%Series{dtype: dtype} = series) when is_date_like_dtype(dtype),
+    do: apply_series(series, :days_in_month)
+
+  def days_in_month(%Series{dtype: dtype}),
+    do: super_dtype_error("days_in_month/1", dtype, [:date, :datetime, :naive_datetime])
+
+  @doc """
+  Returns the first day of the month of each value.
+
+  This is the series equivalent of `Date.beginning_of_month/1`. A datetime
+  keeps its dtype and its time of day, where `Date.beginning_of_month/1`
+  would return a date. See `end_of_month/1` for the last day of the month.
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list([~D[2024-02-15], ~D[2024-12-31], ~D[2023-02-01], nil])
+      iex> Explorer.Series.beginning_of_month(s)
+      #Explorer.Series<
+        Polars[4]
+        date [2024-02-01, 2024-12-01, 2023-02-01, nil]
+      >
+
+  It can also be called on a datetime series, and keeps the time of day.
+
+      iex> s = Explorer.Series.from_list([~N[2024-02-15 12:30:00], ~N[2023-11-30 23:59:59], nil])
+      iex> Explorer.Series.beginning_of_month(s)
+      #Explorer.Series<
+        Polars[3]
+        naive_datetime[μs] [2024-02-01 12:30:00.000000, 2023-11-01 23:59:59.000000, nil]
+      >
+  """
+  @doc type: :datetime_wise
+  @spec beginning_of_month(Series.t()) :: Series.t()
+  def beginning_of_month(%Series{dtype: dtype} = series) when is_date_like_dtype(dtype),
+    do: apply_series(series, :beginning_of_month)
+
+  def beginning_of_month(%Series{dtype: dtype}),
+    do: super_dtype_error("beginning_of_month/1", dtype, [:date, :datetime, :naive_datetime])
+
+  @doc """
+  Returns the last day of the month of each value.
+
+  This is the series equivalent of `Date.end_of_month/1`. A datetime keeps
+  its dtype and its time of day, where `Date.end_of_month/1` would return a
+  date. See `beginning_of_month/1` for the first day of the month.
+
+  ## Examples
+
+      iex> s = Explorer.Series.from_list([~D[2024-02-15], ~D[2024-12-31], ~D[2023-02-01], nil])
+      iex> Explorer.Series.end_of_month(s)
+      #Explorer.Series<
+        Polars[4]
+        date [2024-02-29, 2024-12-31, 2023-02-28, nil]
+      >
+
+  It can also be called on a datetime series, and keeps the time of day.
+
+      iex> s = Explorer.Series.from_list([~N[2024-02-15 12:30:00], ~N[2023-11-30 23:59:59], nil])
+      iex> Explorer.Series.end_of_month(s)
+      #Explorer.Series<
+        Polars[3]
+        naive_datetime[μs] [2024-02-29 12:30:00.000000, 2023-11-30 23:59:59.000000, nil]
+      >
+  """
+  @doc type: :datetime_wise
+  @spec end_of_month(Series.t()) :: Series.t()
+  def end_of_month(%Series{dtype: dtype} = series) when is_date_like_dtype(dtype),
+    do: apply_series(series, :end_of_month)
+
+  def end_of_month(%Series{dtype: dtype}),
+    do: super_dtype_error("end_of_month/1", dtype, [:date, :datetime, :naive_datetime])
 
   @doc """
   Returns the day of the month as a number starting from 1. The return value ranges from 1 to 31.

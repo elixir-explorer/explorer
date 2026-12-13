@@ -429,6 +429,13 @@ pub fn expr_exp(expr: ExExpr) -> ExExpr {
 }
 
 #[rustler::nif]
+pub fn expr_log1p(expr: ExExpr) -> ExExpr {
+    let expr = expr.clone_inner();
+
+    ExExpr::new(expr.log1p())
+}
+
+#[rustler::nif]
 pub fn expr_sum(expr: ExExpr) -> ExExpr {
     let expr = expr.clone_inner();
 
@@ -821,6 +828,13 @@ pub fn expr_diff(expr: ExExpr, n: i64, null_behavior: ExNullBehavior) -> ExExpr 
 }
 
 #[rustler::nif]
+pub fn expr_pct_change(expr: ExExpr, n: i64) -> ExExpr {
+    let expr = expr.clone_inner();
+
+    ExExpr::new(expr.pct_change(lit(n)))
+}
+
+#[rustler::nif]
 pub fn expr_sort(
     expr: ExExpr,
     descending: bool,
@@ -900,6 +914,18 @@ pub fn expr_starts_with(expr: ExExpr, prefix: &str) -> ExExpr {
 pub fn expr_ends_with(expr: ExExpr, suffix: &str) -> ExExpr {
     let expr = expr.clone_inner();
     ExExpr::new(expr.str().ends_with(suffix.lit()))
+}
+
+#[rustler::nif]
+pub fn expr_strip_prefix(expr: ExExpr, prefix: &str) -> ExExpr {
+    let expr = expr.clone_inner();
+    ExExpr::new(expr.str().strip_prefix(prefix.lit()))
+}
+
+#[rustler::nif]
+pub fn expr_strip_suffix(expr: ExExpr, suffix: &str) -> ExExpr {
+    let expr = expr.clone_inner();
+    ExExpr::new(expr.str().strip_suffix(suffix.lit()))
 }
 
 #[rustler::nif]
@@ -1102,6 +1128,27 @@ pub fn expr_month(expr: ExExpr) -> ExExpr {
     let expr = expr.clone_inner();
 
     ExExpr::new(expr.dt().month())
+}
+
+#[rustler::nif]
+pub fn expr_days_in_month(expr: ExExpr) -> ExExpr {
+    let expr = expr.clone_inner();
+
+    ExExpr::new(expr.dt().days_in_month())
+}
+
+#[rustler::nif]
+pub fn expr_beginning_of_month(expr: ExExpr) -> ExExpr {
+    let expr = expr.clone_inner();
+
+    ExExpr::new(expr.dt().month_start())
+}
+
+#[rustler::nif]
+pub fn expr_end_of_month(expr: ExExpr) -> ExExpr {
+    let expr = expr.clone_inner();
+
+    ExExpr::new(expr.dt().month_end())
 }
 
 #[rustler::nif]

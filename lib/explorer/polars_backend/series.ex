@@ -41,6 +41,9 @@ defmodule Explorer.PolarsBackend.Series do
   def cast(%Series{dtype: :string} = series, {:naive_datetime, precision}),
     do: Shared.apply_series(series, :s_strptime, [nil, precision])
 
+  def cast(%Series{dtype: :string} = series, :date),
+    do: Shared.apply_series(series, :s_str_to_date, [])
+
   def cast(series, dtype),
     do: Shared.apply_series(series, :s_cast, [dtype])
 
@@ -270,6 +273,10 @@ defmodule Explorer.PolarsBackend.Series do
   def diff(series, n, null_behavior),
     do: Shared.apply_series(series, :s_diff, [n, null_behavior])
 
+  @impl true
+  def pct_change(series, n),
+    do: Shared.apply_series(series, :s_pct_change, [n])
+
   # Cumulative
 
   @impl true
@@ -401,6 +408,9 @@ defmodule Explorer.PolarsBackend.Series do
 
   @impl true
   def exp(%Series{} = s), do: Shared.apply_series(s, :s_exp, [])
+
+  @impl true
+  def log1p(%Series{} = s), do: Shared.apply_series(s, :s_log1p, [])
 
   @impl true
   def abs(%Series{} = s), do: Shared.apply_series(s, :s_abs, [])
@@ -725,6 +735,14 @@ defmodule Explorer.PolarsBackend.Series do
     do: Shared.apply_series(series, :s_ends_with, [suffix])
 
   @impl true
+  def strip_prefix(series, prefix),
+    do: Shared.apply_series(series, :s_strip_prefix, [prefix])
+
+  @impl true
+  def strip_suffix(series, suffix),
+    do: Shared.apply_series(series, :s_strip_suffix, [suffix])
+
+  @impl true
   def re_contains(series, pattern),
     do: Shared.apply_series(series, :s_contains, [pattern, false])
 
@@ -789,6 +807,18 @@ defmodule Explorer.PolarsBackend.Series do
   @impl true
   def month(series),
     do: Shared.apply_series(series, :s_month)
+
+  @impl true
+  def days_in_month(series),
+    do: Shared.apply_series(series, :s_days_in_month)
+
+  @impl true
+  def beginning_of_month(series),
+    do: Shared.apply_series(series, :s_beginning_of_month)
+
+  @impl true
+  def end_of_month(series),
+    do: Shared.apply_series(series, :s_end_of_month)
 
   @impl true
   def day_of_month(series),

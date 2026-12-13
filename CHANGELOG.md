@@ -18,6 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `Explorer.Series.kurtosis/2`, which computes the sample kurtosis of a
   series, with `:fisher` and `:bias` options.
 - Added `Explorer.Series.sign/1`, which returns the sign of each value in a series.
+- Added `Explorer.Series.strip_prefix/2` and `Explorer.Series.strip_suffix/2`, which
+  remove a literal prefix or suffix once.
+- Added `Explorer.Series.days_in_month/1`, which returns the number of days in the
+  month of each date or datetime.
+- Added `Explorer.Series.log1p/1`, which calculates `ln(1 + x)` without the
+  precision loss of adding 1 first.
+- Added `Explorer.Series.pct_change/2`, which calculates the percentage change
+  between consecutive values, with an `:n` option.
+- Added `Explorer.Series.beginning_of_month/1` and `Explorer.Series.end_of_month/1`, which
+  return the first and last day of the month of each date or datetime.
+
+### Fixed
+
+- `Explorer.Series.cast/2` from `:string` to `:date` no longer uses the cast
+  that Polars has deprecated. This printed a deprecation warning and will be
+  removed in Polars 2.0. Dates are still parsed as ISO 8601, and anything
+  else becomes `nil`.
 
 ## [v0.13.0] - 2026-09-28
 
