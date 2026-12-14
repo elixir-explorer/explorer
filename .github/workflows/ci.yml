@@ -55,12 +55,15 @@ jobs:
         run: mix test --only property --warnings-as-errors
       - name: Compile once again but without optional deps
         run: mix compile --force --warnings-as-errors --no-optional-deps
-      # FIXME: The cloud integration tests are temporarily disabled.
-      #        https://github.com/elixir-explorer/explorer/issues/1141
-      # - name: Run cloud integration tests
-      #   run: |
-      #     mix localstack.setup
-      #     mix test --only cloud_integration
+      - name: Install AWS Emulator and socat
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/aws-emulator.deb" https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_amd64.deb
+          sudo apt-get update
+          sudo apt-get install -y socat "$RUNNER_TEMP/aws-emulator.deb"
+      - name: Run cloud integration tests
+        run: |
+          mix s3.setup
+          mix test --only cloud_integration
 
   format:
     runs-on: ubuntu-latest

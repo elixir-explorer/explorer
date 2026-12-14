@@ -5,7 +5,7 @@ use std::num::NonZeroUsize;
 
 use crate::dataframe::io::schema_from_dtypes_pairs;
 use crate::datatypes::{ExParquetCompression, ExQuoteStyle, ExS3Entry, ExSeriesDtype};
-use crate::{ExLazyFrame, ExplorerError};
+use crate::{stack, ExLazyFrame, ExplorerError};
 
 #[rustler::nif]
 pub fn lf_from_parquet(
@@ -97,19 +97,17 @@ pub fn lf_to_parquet(
             ..Default::default()
         };
 
-        let _ = lf
-            .with_comm_subplan_elim(false)
-            .sink(
-                SinkDestination::File {
-                    target: sink_target,
-                },
-                FileWriteFormat::Parquet(Arc::new(parquet_write_options)),
-                sink_args,
-            )?
-            .collect_with_engine(Engine::Streaming);
+        let lf = lf.with_comm_subplan_elim(false).sink(
+            SinkDestination::File {
+                target: sink_target,
+            },
+            FileWriteFormat::Parquet(Arc::new(parquet_write_options)),
+            sink_args,
+        )?;
+        let _ = stack::with_large_stack(move || lf.collect_with_engine(Engine::Streaming));
         Ok(())
     } else {
-        let mut df = lf.collect()?;
+        let mut df = stack::collect(lf)?;
 
         let file = File::create(filename)?;
         let mut buf_writer = BufWriter::new(file);
@@ -148,16 +146,14 @@ pub fn lf_to_parquet_cloud(
         ..Default::default()
     };
 
-    let _ = lf
-        .with_comm_subplan_elim(false)
-        .sink(
-            SinkDestination::File {
-                target: sink_target,
-            },
-            FileWriteFormat::Parquet(Arc::new(options)),
-            sink_args,
-        )?
-        .collect_with_engine(Engine::Streaming);
+    let lf = lf.with_comm_subplan_elim(false).sink(
+        SinkDestination::File {
+            target: sink_target,
+        },
+        FileWriteFormat::Parquet(Arc::new(options)),
+        sink_args,
+    )?;
+    let _ = stack::with_large_stack(move || lf.collect_with_engine(Engine::Streaming));
     Ok(())
 }
 
@@ -208,19 +204,17 @@ pub fn lf_to_ipc(
             maintain_order: false,
             ..Default::default()
         };
-        let _ = lf
-            .with_comm_subplan_elim(false)
-            .sink(
-                SinkDestination::File {
-                    target: sink_target,
-                },
-                FileWriteFormat::Ipc(options),
-                sink_args,
-            )?
-            .collect_with_engine(Engine::Streaming);
+        let lf = lf.with_comm_subplan_elim(false).sink(
+            SinkDestination::File {
+                target: sink_target,
+            },
+            FileWriteFormat::Ipc(options),
+            sink_args,
+        )?;
+        let _ = stack::with_large_stack(move || lf.collect_with_engine(Engine::Streaming));
         Ok(())
     } else {
-        let mut df = lf.collect()?;
+        let mut df = stack::collect(lf)?;
         let file = File::create(filename)?;
         let mut buf_writer = BufWriter::new(file);
         IpcWriter::new(&mut buf_writer)
@@ -257,16 +251,14 @@ pub fn lf_to_ipc_cloud(
         cloud_options,
         ..Default::default()
     };
-    let _ = lf
-        .with_comm_subplan_elim(false)
-        .sink(
-            SinkDestination::File {
-                target: sink_target,
-            },
-            FileWriteFormat::Ipc(options),
-            sink_args,
-        )?
-        .collect_with_engine(Engine::Streaming);
+    let lf = lf.with_comm_subplan_elim(false).sink(
+        SinkDestination::File {
+            target: sink_target,
+        },
+        FileWriteFormat::Ipc(options),
+        sink_args,
+    )?;
+    let _ = stack::with_large_stack(move || lf.collect_with_engine(Engine::Streaming));
 
     Ok(())
 }
@@ -348,20 +340,18 @@ pub fn lf_to_csv(
             ..Default::default()
         };
 
-        let _ = lf
-            .with_comm_subplan_elim(false)
-            .sink(
-                SinkDestination::File {
-                    target: sink_target,
-                },
-                FileWriteFormat::Csv(options),
-                sink_args,
-            )?
-            .collect_with_engine(Engine::Streaming);
+        let lf = lf.with_comm_subplan_elim(false).sink(
+            SinkDestination::File {
+                target: sink_target,
+            },
+            FileWriteFormat::Csv(options),
+            sink_args,
+        )?;
+        let _ = stack::with_large_stack(move || lf.collect_with_engine(Engine::Streaming));
 
         Ok(())
     } else {
-        let df = lf.collect()?;
+        let df = stack::collect(lf)?;
         let file = File::create(filename)?;
         let mut buf_writer = BufWriter::new(file);
 

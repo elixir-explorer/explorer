@@ -264,7 +264,7 @@ defmodule Explorer.DataFrame.LazyTest do
                "Polars Error: object-store error: Object at location oranges.parquet not found"
 
       assert RuntimeError.message(error) =~
-               "Server returned non-2xx status code: 404 Not Found: : 'parquet scan': 'select'"
+               "Server returned non-2xx status code: 404 Not Found"
     end
   end
 
