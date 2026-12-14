@@ -129,17 +129,15 @@ pub fn df_to_csv_cloud(
     delimiter: u8,
     quote_style: ExQuoteStyle,
 ) -> Result<(), ExplorerError> {
-    let mut cloud_writer = build_aws_s3_cloud_writer(ex_entry)?;
+    write_to_s3(ex_entry, |cloud_writer| {
+        CsvWriter::new(cloud_writer)
+            .include_header(include_headers)
+            .with_separator(delimiter)
+            .with_quote_style(quote_style.into())
+            .finish(&mut data.clone())?;
 
-    CsvWriter::new(&mut cloud_writer)
-        .include_header(include_headers)
-        .with_separator(delimiter)
-        .with_quote_style(quote_style.into())
-        .finish(&mut data.clone())?;
-
-    let _ = cloud_writer.finish()?;
-
-    Ok(())
+        Ok(())
+    })
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
@@ -269,17 +267,15 @@ pub fn df_to_parquet_cloud(
     ex_entry: ExS3Entry,
     ex_compression: ExParquetCompression,
 ) -> Result<(), ExplorerError> {
-    let mut cloud_writer = build_aws_s3_cloud_writer(ex_entry)?;
-
     let compression = ParquetCompression::try_from(ex_compression)?;
 
-    ParquetWriter::new(&mut cloud_writer)
-        .with_compression(compression)
-        .finish(&mut data.clone())?;
+    write_to_s3(ex_entry, |cloud_writer| {
+        ParquetWriter::new(cloud_writer)
+            .with_compression(compression)
+            .finish(&mut data.clone())?;
 
-    let _ = cloud_writer.finish()?;
-
-    Ok(())
+        Ok(())
+    })
 }
 
 #[cfg(feature = "aws")]
@@ -317,6 +313,27 @@ fn build_aws_s3_cloud_writer(ex_entry: ExS3Entry) -> Result<CloudWriter, Explore
 
     let object_store: Arc<dyn object_store::ObjectStore> = Arc::new(aws_s3);
     CloudWriter::new(object_store, ex_entry.key.into())
+}
+
+/// Uploads to S3 whatever `write` writes into the given [`CloudWriter`].
+///
+/// Building the S3 client and driving its futures with `block_on` may need
+/// more stack than a dirty scheduler thread has, so all of it runs on a
+/// thread with a large stack. See [`crate::stack`].
+#[cfg(feature = "aws")]
+fn write_to_s3<F>(ex_entry: ExS3Entry, write: F) -> Result<(), ExplorerError>
+where
+    F: FnOnce(&mut CloudWriter) -> Result<(), ExplorerError> + Send,
+{
+    crate::stack::with_large_stack(move || {
+        let mut cloud_writer = build_aws_s3_cloud_writer(ex_entry)?;
+
+        write(&mut cloud_writer)?;
+
+        let _ = cloud_writer.finish()?;
+
+        Ok(())
+    })?
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
@@ -395,15 +412,13 @@ pub fn df_to_ipc_cloud(
         None => None,
     };
 
-    let mut cloud_writer = build_aws_s3_cloud_writer(ex_entry)?;
+    write_to_s3(ex_entry, |cloud_writer| {
+        IpcWriter::new(cloud_writer)
+            .with_compression(compression)
+            .finish(&mut data.clone())?;
 
-    IpcWriter::new(&mut cloud_writer)
-        .with_compression(compression)
-        .finish(&mut data.clone())?;
-
-    let _ = cloud_writer.finish()?;
-
-    Ok(())
+        Ok(())
+    })
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
@@ -655,15 +670,13 @@ pub fn df_to_ipc_stream_cloud(
         None => None,
     };
 
-    let mut cloud_writer = build_aws_s3_cloud_writer(ex_entry)?;
+    write_to_s3(ex_entry, |cloud_writer| {
+        IpcStreamWriter::new(cloud_writer)
+            .with_compression(compression)
+            .finish(&mut data.clone())?;
 
-    IpcStreamWriter::new(&mut cloud_writer)
-        .with_compression(compression)
-        .finish(&mut data.clone())?;
-
-    let _ = cloud_writer.finish()?;
-
-    Ok(())
+        Ok(())
+    })
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
@@ -740,15 +753,13 @@ pub fn df_to_ndjson(data: ExDataFrame, filename: &str) -> Result<(), ExplorerErr
 #[cfg(all(feature = "ndjson", feature = "aws"))]
 #[rustler::nif(schedule = "DirtyIo")]
 pub fn df_to_ndjson_cloud(data: ExDataFrame, ex_entry: ExS3Entry) -> Result<(), ExplorerError> {
-    let mut cloud_writer = build_aws_s3_cloud_writer(ex_entry)?;
+    write_to_s3(ex_entry, |cloud_writer| {
+        JsonWriter::new(cloud_writer)
+            .with_json_format(JsonFormat::JsonLines)
+            .finish(&mut data.clone())?;
 
-    JsonWriter::new(&mut cloud_writer)
-        .with_json_format(JsonFormat::JsonLines)
-        .finish(&mut data.clone())?;
-
-    let _ = cloud_writer.finish()?;
-
-    Ok(())
+        Ok(())
+    })
 }
 
 #[cfg(feature = "ndjson")]

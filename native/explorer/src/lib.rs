@@ -23,6 +23,7 @@ mod error;
 mod expressions;
 mod lazyframe;
 mod series;
+mod stack;
 
 pub use datatypes::{
     ExDataFrame, ExDataFrameRef, ExExpr, ExExprRef, ExLazyFrame, ExLazyFrameRef, ExSeries,

@@ -1,6 +1,6 @@
 use crate::{
-    datatypes::ExSeriesDtype, expressions::ex_expr_to_exprs, ExDataFrame, ExExpr, ExLazyFrame,
-    ExplorerError,
+    datatypes::ExSeriesDtype, expressions::ex_expr_to_exprs, stack, ExDataFrame, ExExpr,
+    ExLazyFrame, ExplorerError,
 };
 use polars::{lazy::dsl::Selector, prelude::*};
 use rustler::NifMap;
@@ -44,21 +44,16 @@ const EXPLODE_OPTIONS: ExplodeOptions = ExplodeOptions {
 
 #[rustler::nif(schedule = "DirtyCpu")]
 pub fn lf_compute(data: ExLazyFrame) -> Result<ExDataFrame, ExplorerError> {
-    let lf = data.clone_inner();
-
-    // FIXME: for some reason, without calling this line, it crashes when connecting to S3
-    let _ = lf.clone().to_alp();
-
-    let df = lf.collect()?;
+    let df = stack::collect(data.clone_inner())?;
 
     Ok(ExDataFrame::new(df))
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
 pub fn lf_fetch(data: ExLazyFrame, n_rows: usize) -> Result<ExDataFrame, ExplorerError> {
-    Ok(ExDataFrame::new(
-        data.clone_inner().slice(0, n_rows as u32).collect()?,
-    ))
+    let lf = data.clone_inner().slice(0, n_rows as u32);
+
+    Ok(ExDataFrame::new(stack::collect(lf)?))
 }
 
 #[rustler::nif]

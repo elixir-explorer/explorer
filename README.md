@@ -249,16 +249,18 @@ Once you have made your changes, run `mix ci`, to lint and format both Elixir
 and Rust code.
 
 Our integration tests require the [AWS CLI to be installed](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html),
-and also a container engine that can be [Podman](https://podman.io) or [Docker](https://docker.com).
+[AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/getting-started.html),
+a local emulator of the AWS APIs, and [socat](http://www.dest-unreach.org/socat/).
 
-Once these dependencies are installed, you need to run the `mix localstack.setup` command,
-and then run the cloud integration tests with `mix test --only cloud_integration`.
+Once these dependencies are installed, you need to run the `mix s3.setup` command,
+which starts the emulator with a bucket for the tests, and then run the cloud
+integration tests with `mix test --only cloud_integration`.
 
 Just to recap, here is the combo of commands you need to run:
 
 ```sh
 mix ci
-mix localstack.setup
+mix s3.setup
 mix test --only cloud_integration
 ```
 

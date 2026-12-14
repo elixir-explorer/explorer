@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Explorer.DataFrame.new/2` keeps the columns declared in `:dtypes` when given
   an empty list or an empty map. It used to return a `0 x 0` dataframe for an
   empty list and raise for an empty map [#1137](https://github.com/elixir-explorer/explorer/issues/1137)
+- Reading from or writing to S3 can no longer crash the VM with a segmentation
+  fault, which was seen with the NIF built in debug mode. Polars and the S3 client
+  could overflow the small stack of the BEAM's dirty scheduler threads, so that work
+  now runs on a thread with a large stack [#1141](https://github.com/elixir-explorer/explorer/issues/1141)
 
 ## [v0.13.0] - 2026-09-28
 

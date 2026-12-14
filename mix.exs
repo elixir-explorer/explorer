@@ -21,7 +21,7 @@ defmodule Explorer.MixProject do
       aliases: [
         "rust.lint": ["cmd cargo clippy --manifest-path=native/explorer/Cargo.toml -- -Dwarnings"],
         "rust.fmt": ["cmd cargo fmt --manifest-path=native/explorer/Cargo.toml --all"],
-        "localstack.setup": ["cmd ./test/support/setup-localstack.sh"],
+        "s3.setup": ["cmd ./test/support/setup-s3.sh"],
         ci: ["format", "rust.fmt", "rust.lint", "test"],
         docs: ["docs", &copy_files/1]
       ]
@@ -36,7 +36,7 @@ defmodule Explorer.MixProject do
   end
 
   def cli do
-    [preferred_envs: [ci: :test, "localstack.setup": :test]]
+    [preferred_envs: [ci: :test, "s3.setup": :test]]
   end
 
   defp elixirc_paths(:test), do: ~w(lib test/support)
