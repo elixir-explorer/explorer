@@ -55,15 +55,43 @@ jobs:
         run: mix test --only property --warnings-as-errors
       - name: Compile once again but without optional deps
         run: mix compile --force --warnings-as-errors --no-optional-deps
+
+  cloud_integration:
+    runs-on: ubuntu-latest
+    name: cloud integration tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            _build/test/lib/explorer/native/explorer
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+          key: test-native-${{ runner.os }}-${{ hashFiles('native/**/Cargo.lock') }}
+          restore-keys: |
+            test-native-${{ runner.os }}
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29.1"
+          elixir-version: "1.20"
+
       - name: Install AWS Emulator and socat
         run: |
           curl -fsSLo "$RUNNER_TEMP/aws-emulator.deb" https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_amd64.deb
           sudo apt-get update
           sudo apt-get install -y socat "$RUNNER_TEMP/aws-emulator.deb"
+      - name: Install deps
+        run: mix deps.get
+      - name: Compile
+        run: mix compile
+      - name: Start AWS Emulator
+        run: mix s3.setup
       - name: Run cloud integration tests
-        run: |
-          mix s3.setup
-          mix test --only cloud_integration
+        run: mix test --only cloud_integration
 
   format:
     runs-on: ubuntu-latest
