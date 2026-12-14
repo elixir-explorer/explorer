@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   else becomes `nil`.
 - `Explorer.DataFrame.frequencies/3` no longer gives a count of `0` to rows with
   `nil` in the first of the given columns [#1174](https://github.com/elixir-explorer/explorer/pull/1174)
+- `Explorer.DataFrame.new/2` keeps the columns declared in `:dtypes` when given
+  an empty list or an empty map. It used to return a `0 x 0` dataframe for an
+  empty list and raise for an empty map [#1137](https://github.com/elixir-explorer/explorer/issues/1137)
 
 ## [v0.13.0] - 2026-09-28
 

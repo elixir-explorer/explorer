@@ -1800,7 +1800,9 @@ defmodule Explorer.DataFrame do
   ## Options
 
     * `:backend` - The Explorer backend to use. Defaults to the value returned by `Explorer.Backend.get/0`.
-    * `:dtypes` - A list/map of `{column_name, dtype}` pairs. (default: `[]`)
+    * `:dtypes` - A list/map of `{column_name, dtype}` pairs. When `data` is
+      an empty list or an empty map, each pair becomes an empty column of that
+      dtype. (default: `[]`)
     * `:lazy` - force the results into the lazy version of the current backend.
 
   ## Examples
@@ -1927,7 +1929,7 @@ defmodule Explorer.DataFrame do
       %DataFrame{data: %^backend{}} ->
         data
 
-      [] when dtypes != [] ->
+      data when data in [[], %{}] and dtypes != [] ->
         s_backend = df_backend_to_s_backend(backend)
 
         pairs =

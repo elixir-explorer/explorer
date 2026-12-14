@@ -78,18 +78,22 @@ defmodule Explorer.DataFrameTest do
       assert DF.dtypes(df) == %{"floats" => {:f, 64}, "integers" => {:s, 64}}
     end
 
-    test "from empty rows with declared dtypes" do
+    test "from empty data with declared dtypes" do
       dtypes = [product_family: :category, price: :f64]
 
       expected =
         DF.new(for {name, dtype} <- dtypes, do: {name, Series.from_list([], dtype: dtype)})
 
-      for lazy <- [false, true] do
-        df = DF.new([], dtypes: dtypes, lazy: lazy) |> DF.collect()
+      for data <- [[], %{}], lazy <- [false, true] do
+        df = DF.new(data, dtypes: dtypes, lazy: lazy) |> DF.collect()
         assert DF.names(df) == DF.names(expected)
         assert DF.dtypes(df) == DF.dtypes(expected)
         assert DF.shape(df) == {0, 2}
       end
+
+      df = DF.new(%{}, dtypes: %{"price" => :f64})
+      assert DF.names(df) == ["price"]
+      assert DF.dtypes(df) == %{"price" => {:f, 64}}
 
       assert DF.shape(DF.new([])) == {0, 0}
       assert_raise ArgumentError, fn -> DF.new([], dtypes: [price: :invalid]) end
