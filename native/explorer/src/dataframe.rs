@@ -345,7 +345,7 @@ pub fn df_sort_by(
         .with_nulls_last(nulls_last)
         .with_order_descending_multi(reverse);
 
-    let new_df = if groups.is_empty() {
+    let new_df = if groups.is_empty() || df.height() == 0 {
         df.sort(by_columns, sort_options)?
     } else {
         df.group_by_opt_order(groups, stable_groups)?
@@ -375,7 +375,7 @@ pub fn df_sort_with(
         .with_nulls_last(nulls_last)
         .with_order_descending_multi(directions);
 
-    let new_df = if groups.is_empty() {
+    let new_df = if groups.is_empty() || df.height() == 0 {
         df.clone_inner()
             .lazy()
             .sort_by_exprs(exprs, sort_options)

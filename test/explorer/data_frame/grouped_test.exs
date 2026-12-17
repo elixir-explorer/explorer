@@ -509,6 +509,15 @@ defmodule Explorer.DataFrame.GroupedTest do
                id: [1, 1, 1, 2, 2, 2, 3, 3, 3]
              }
     end
+
+    test "sorts an empty grouped dataframe" do
+      df = DF.new(a: ["a", "b", "c"])
+
+      grouped_df = df |> DF.group_by("a") |> DF.filter(a == "d") |> DF.sort_by(a)
+
+      assert DF.to_columns(grouped_df, atom_keys: true) == %{a: []}
+      assert grouped_df.groups.columns == ["a"]
+    end
   end
 
   describe "sort_with/2" do
@@ -523,6 +532,19 @@ defmodule Explorer.DataFrame.GroupedTest do
              |> DF.filter_with(&Series.equal(&1["country"], "HONDURAS"))
              |> DF.pull("total")
              |> Series.first() == 2175
+    end
+
+    test "sorts an empty grouped dataframe" do
+      df = DF.new(a: ["a", "b", "c"])
+
+      grouped_df =
+        df
+        |> DF.group_by("a")
+        |> DF.filter(a == "d")
+        |> DF.sort_with(fn ldf -> [desc: ldf["a"]] end)
+
+      assert DF.to_columns(grouped_df, atom_keys: true) == %{a: []}
+      assert grouped_df.groups.columns == ["a"]
     end
   end
 
