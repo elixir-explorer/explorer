@@ -6293,6 +6293,28 @@ defmodule Explorer.SeriesTest do
   end
 
   describe "join/2" do
+    test "joins category lists eagerly and in a dataframe mutation" do
+      series = Series.from_list([["tag1", "tag2"], [], ["tag1"]], dtype: {:list, :category})
+      expected = ["tag1,tag2", "", "tag1"]
+
+      joined = Series.join(series, ",")
+      assert Series.to_list(joined) == expected
+      assert Series.dtype(joined) == :string
+
+      df = DataFrame.new(tags: series)
+      result = DataFrame.mutate_with(df, fn ldf -> [joined: Series.join(ldf["tags"], ",")] end)
+      assert Series.to_list(result["joined"]) == expected
+      assert Series.dtype(result["joined"]) == :string
+    end
+
+    test "rejects numeric lists and reports both supported dtypes" do
+      series = Series.from_list([[1, 2]])
+
+      error = assert_raise ArgumentError, fn -> Series.join(series, ",") end
+      assert error.message =~ "{:list, :category}"
+      assert error.message =~ "{:list, :string}"
+    end
+
     test "join/2" do
       series = Series.from_list([["1"], ["1", "2"]])
 

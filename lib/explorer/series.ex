@@ -7447,7 +7447,10 @@ defmodule Explorer.Series do
     do: super_dtype_error("to_time/1", dtype, [:date, :datetime, :naive_datetime])
 
   @doc """
-  Join all string items in a sublist and place a separator between them.
+  Joins the items in each sublist with the given separator.
+
+  Accepts series of dtype `{:list, :string}` or `{:list, :category}` and returns
+  a series of dtype `:string`.
 
   ## Examples
 
@@ -7465,8 +7468,12 @@ defmodule Explorer.Series do
       when is_binary(separator),
       do: apply_series(series, :join, [separator])
 
+  def join(%Series{dtype: {:list, :category}} = series, separator)
+      when is_binary(separator),
+      do: series |> cast({:list, :string}) |> join(separator)
+
   def join(%Series{dtype: dtype}, _separator),
-    do: dtype_error("join/2", dtype, [{:list, :string}])
+    do: dtype_error("join/2", dtype, [{:list, :string}, {:list, :category}])
 
   @doc """
   Calculates the length of each list in a list series.

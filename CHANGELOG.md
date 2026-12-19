@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added support for lists of categories in `Explorer.Series.join/2`.
+
 ## [v0.14.0] - 2026-12-14
 
 ### Added
