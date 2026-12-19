@@ -150,7 +150,8 @@ defmodule Explorer.Backend.DataFrame do
   @callback from_ndjson(
               filename :: fs_entry(),
               infer_schema_length :: integer(),
-              batch_size :: integer()
+              batch_size :: integer(),
+              schema :: io_dtypes()
             ) :: io_result(df)
   @callback to_ndjson(df, entry :: fs_entry()) :: ok_result()
 
@@ -159,7 +160,8 @@ defmodule Explorer.Backend.DataFrame do
   @callback load_ndjson(
               contents :: String.t(),
               infer_schema_length :: integer(),
-              batch_size :: integer()
+              batch_size :: integer(),
+              schema :: io_dtypes()
             ) :: io_result(df)
 
   # Conversion

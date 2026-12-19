@@ -245,14 +245,14 @@ defmodule Explorer.PolarsBackend.DataFrame do
   defp char_byte(<<char::utf8>>), do: char
 
   @impl true
-  def from_ndjson({backend, _path, _config} = entry, infer_schema_length, batch_size)
+  def from_ndjson({backend, _path, _config} = entry, infer_schema_length, batch_size, schema)
       when backend in [:s3, :http] do
     path = Shared.build_path_for_entry(entry)
 
     with :ok <- Explorer.FSS.download(entry, path) do
       local_entry = {:local, path, %{}}
 
-      result = from_ndjson(local_entry, infer_schema_length, batch_size)
+      result = from_ndjson(local_entry, infer_schema_length, batch_size, schema)
 
       File.rm(path)
       result
@@ -260,8 +260,8 @@ defmodule Explorer.PolarsBackend.DataFrame do
   end
 
   @impl true
-  def from_ndjson({:local, path, _config}, infer_schema_length, batch_size) do
-    case Native.df_from_ndjson(path, infer_schema_length, batch_size) do
+  def from_ndjson({:local, path, _config}, infer_schema_length, batch_size, schema) do
+    case Native.df_from_ndjson(path, infer_schema_length, batch_size, schema) do
       {:ok, df} -> Shared.create_dataframe(df)
       {:error, error} -> {:error, RuntimeError.exception(error)}
     end
@@ -292,8 +292,8 @@ defmodule Explorer.PolarsBackend.DataFrame do
   end
 
   @impl true
-  def load_ndjson(contents, infer_schema_length, batch_size) when is_binary(contents) do
-    case Native.df_load_ndjson(contents, infer_schema_length, batch_size) do
+  def load_ndjson(contents, infer_schema_length, batch_size, schema) when is_binary(contents) do
+    case Native.df_load_ndjson(contents, infer_schema_length, batch_size, schema) do
       {:ok, df} -> Shared.create_dataframe(df)
       {:error, error} -> {:error, RuntimeError.exception(error)}
     end
