@@ -380,6 +380,7 @@ pub fn lf_from_ndjson(
     filename: String,
     infer_schema_length: Option<usize>,
     batch_size: usize,
+    schema: Vec<(&str, ExSeriesDtype)>,
 ) -> Result<ExLazyFrame, ExplorerError> {
     let batch_size = NonZeroUsize::new(batch_size).ok_or(ExplorerError::Other(
         "\"batch_size\" expected to be non zero.".to_string(),
@@ -388,6 +389,7 @@ pub fn lf_from_ndjson(
     let path = PlRefPath::new(filename);
 
     let lf = LazyJsonLineReader::new(path)
+        .with_schema(schema_from_dtypes_pairs(schema)?)
         .with_infer_schema_length(infer_schema_length.and_then(NonZeroUsize::new))
         .with_batch_size(Some(batch_size))
         .finish()?;
@@ -401,6 +403,7 @@ pub fn lf_from_ndjson(
     _filename: &str,
     _infer_schema_length: Option<usize>,
     _batch_size: usize,
+    _schema: Vec<(&str, ExSeriesDtype)>,
 ) -> Result<ExLazyFrame, ExplorerError> {
     Err(ExplorerError::Other("Explorer was compiled without the \"ndjson\" feature enabled. \
         This is mostly due to this feature being incompatible with your computer's architecture. \

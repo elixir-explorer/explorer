@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `:schema` to `Explorer.DataFrame.from_ndjson/2` and `Explorer.DataFrame.load_ndjson/2`
+  to specify column types and preserve nested fields that appear after the inference window.
+
 ## [v0.14.0] - 2026-12-14
 
 ### Added

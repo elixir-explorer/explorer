@@ -173,6 +173,51 @@ defmodule Explorer.DataFrame.NDJSONTest do
     end
   end
 
+  describe "NDJSON schema" do
+    @logs """
+    {"level":"INFO","fields":{"message":"started","used":2}}
+    {"level":"ERROR","fields":{"message":"failed","used":3,"error":"timeout"}}
+    """
+
+    @tag :tmp_dir
+    test "retains nested fields beyond the inference window", %{tmp_dir: tmp_dir} do
+      path = Path.join(tmp_dir, "logs.ndjson")
+      File.write!(path, @logs)
+
+      schema = [
+        level: :string,
+        fields: {:struct, [message: :string, used: {:u, 16}, error: :string]}
+      ]
+
+      for lazy <- [false, true] do
+        opts = [schema: schema, infer_schema_length: 1, lazy: lazy]
+
+        for df <- [DF.from_ndjson!(path, opts), DF.load_ndjson!(@logs, opts)] do
+          df = DF.collect(df)
+
+          assert df["fields"].dtype ==
+                   {:struct, [{"message", :string}, {"used", {:u, 16}}, {"error", :string}]}
+
+          assert %{"error" => nil} = df["fields"][0]
+          assert %{"error" => "timeout"} = df["fields"][1]
+        end
+      end
+    end
+
+    test "omitted and empty schemas use the inference window" do
+      for opts <- [[], [schema: []]] do
+        df = DF.load_ndjson!(@logs, [infer_schema_length: 1] ++ opts)
+        assert df["fields"].dtype == {:struct, [{"message", :string}, {"used", {:s, 64}}]}
+      end
+    end
+
+    test "rejects invalid nested dtypes" do
+      assert_raise ArgumentError, ~r/invalid dtype .* for :fields/, fn ->
+        DF.load_ndjson(@logs, schema: [fields: {:struct, [used: :invalid]}])
+      end
+    end
+  end
+
   describe "from_ndjson/2 options" do
     @tag :tmp_dir
     test "reads from file with default options", %{tmp_dir: tmp_dir} do

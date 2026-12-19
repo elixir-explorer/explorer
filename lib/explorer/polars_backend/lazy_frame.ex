@@ -226,22 +226,22 @@ defmodule Explorer.PolarsBackend.LazyFrame do
   end
 
   @impl true
-  def from_ndjson({:s3, _key, _config}, _, _) do
+  def from_ndjson({:s3, _key, _config}, _, _, _) do
     {:error,
      ArgumentError.exception("reading NDJSON from AWS S3 is not supported for Lazy dataframes")}
   end
 
   @impl true
-  def from_ndjson({:local, path, _config}, infer_schema_length, batch_size) do
-    case Native.lf_from_ndjson(path, infer_schema_length, batch_size) do
+  def from_ndjson({:local, path, _config}, infer_schema_length, batch_size, schema) do
+    case Native.lf_from_ndjson(path, infer_schema_length, batch_size, schema) do
       {:ok, polars_ldf} -> Shared.create_dataframe(polars_ldf)
       {:error, error} -> {:error, RuntimeError.exception(error)}
     end
   end
 
   @impl true
-  def from_ndjson({:http, url, _config}, infer_schema_length, batch_size) do
-    case Native.lf_from_ndjson(url, infer_schema_length, batch_size) do
+  def from_ndjson({:http, url, _config}, infer_schema_length, batch_size, schema) do
+    case Native.lf_from_ndjson(url, infer_schema_length, batch_size, schema) do
       {:ok, polars_ldf} -> Shared.create_dataframe(polars_ldf)
       {:error, error} -> {:error, RuntimeError.exception(error)}
     end
@@ -331,8 +331,8 @@ defmodule Explorer.PolarsBackend.LazyFrame do
   end
 
   @impl true
-  def load_ndjson(contents, infer_schema_length, batch_size) do
-    with {:ok, df} <- Eager.load_ndjson(contents, infer_schema_length, batch_size) do
+  def load_ndjson(contents, infer_schema_length, batch_size, schema) do
+    with {:ok, df} <- Eager.load_ndjson(contents, infer_schema_length, batch_size, schema) do
       {:ok, Eager.lazy(df)}
     end
   end

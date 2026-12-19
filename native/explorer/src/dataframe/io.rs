@@ -711,16 +711,20 @@ pub fn df_from_ndjson(
     filename: &str,
     infer_schema_length: Option<usize>,
     batch_size: usize,
+    schema: Vec<(&str, ExSeriesDtype)>,
 ) -> Result<ExDataFrame, ExplorerError> {
     let file = File::open(filename)?;
     let buf_reader = BufReader::new(file);
     let batch_size = NonZeroUsize::new(batch_size).ok_or(ExplorerError::Other(
         "\"batch_size\" expected to be non zero.".to_string(),
     ))?;
-    let reader = JsonReader::new(buf_reader)
+    let mut reader = JsonReader::new(buf_reader)
         .with_json_format(JsonFormat::JsonLines)
         .with_batch_size(batch_size)
         .infer_schema_len(infer_schema_length.and_then(NonZeroUsize::new));
+    if let Some(schema) = schema_from_dtypes_pairs(schema)? {
+        reader = reader.with_schema(schema);
+    }
 
     Ok(ExDataFrame::new(reader.finish()?))
 }
@@ -772,15 +776,19 @@ pub fn df_load_ndjson(
     binary: Binary,
     infer_schema_length: Option<usize>,
     batch_size: usize,
+    schema: Vec<(&str, ExSeriesDtype)>,
 ) -> Result<ExDataFrame, ExplorerError> {
     let cursor = Cursor::new(binary.as_slice());
     let batch_size = NonZeroUsize::new(batch_size).ok_or(ExplorerError::Other(
         "\"batch_size\" expected to be non zero.".to_string(),
     ))?;
-    let reader = JsonReader::new(cursor)
+    let mut reader = JsonReader::new(cursor)
         .with_json_format(JsonFormat::JsonLines)
         .with_batch_size(batch_size)
         .infer_schema_len(infer_schema_length.and_then(NonZeroUsize::new));
+    if let Some(schema) = schema_from_dtypes_pairs(schema)? {
+        reader = reader.with_schema(schema);
+    }
 
     Ok(ExDataFrame::new(reader.finish()?))
 }
@@ -793,6 +801,7 @@ pub fn df_from_ndjson(
     _filename: &str,
     _infer_schema_length: Option<usize>,
     _batch_size: usize,
+    _schema: Vec<(&str, ExSeriesDtype)>,
 ) -> Result<ExDataFrame, ExplorerError> {
     Err(ExplorerError::Other("Explorer was compiled without the \"ndjson\" feature enabled. \
         This is mostly due to this feature being incompatible with your computer's architecture. \
@@ -821,6 +830,7 @@ pub fn df_load_ndjson(
     _binary: Binary,
     _infer_schema_length: Option<usize>,
     _batch_size: usize,
+    _schema: Vec<(&str, ExSeriesDtype)>,
 ) -> Result<ExDataFrame, ExplorerError> {
     Err(ExplorerError::Other("Explorer was compiled without the \"ndjson\" feature enabled. \
         This is mostly due to this feature being incompatible with your computer's architecture. \

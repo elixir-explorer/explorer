@@ -116,7 +116,7 @@ defmodule Explorer.PolarsBackend.Native do
 
   def df_from_ipc(_filename, _columns, _projection), do: err()
   def df_from_ipc_stream(_filename, _columns, _projection), do: err()
-  def df_from_ndjson(_filename, _infer_schema_length, _batch_size), do: err()
+  def df_from_ndjson(_filename, _infer_schema_length, _batch_size, _schema), do: err()
 
   def df_from_parquet(
         _filename,
@@ -153,7 +153,7 @@ defmodule Explorer.PolarsBackend.Native do
 
   def df_load_ipc(_binary, _columns, _projection), do: err()
   def df_load_ipc_stream(_binary, _columns, _projection), do: err()
-  def df_load_ndjson(_binary, _infer_schema_length, _batch_size), do: err()
+  def df_load_ndjson(_binary, _infer_schema_length, _batch_size, _schema), do: err()
   def df_load_parquet(_binary), do: err()
 
   def df_mask(_df, _mask), do: err()
@@ -241,7 +241,7 @@ defmodule Explorer.PolarsBackend.Native do
   def lf_explode(_df, _columns), do: err()
   def lf_unnest(_df, _columns), do: err()
   def lf_from_ipc(_filename), do: err()
-  def lf_from_ndjson(_filename, _infer_schema_length, _batch_size), do: err()
+  def lf_from_ndjson(_filename, _infer_schema_length, _batch_size, _schema), do: err()
   def lf_from_parquet(_filename, _stop_after_n_rows, _maybe_columns), do: err()
   def lf_from_parquet_cloud(_ex_s3_entry, _stop_after_n_rows, _maybe_columns), do: err()
 

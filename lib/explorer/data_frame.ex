@@ -1560,6 +1560,12 @@ defmodule Explorer.DataFrame do
       This value may have significant impact in performance,
       so adjust it for your needs (default: `1000`).
 
+    * `:schema` - A list or map of column names and dtypes defining the complete
+      schema. For example, `schema: [level: :string, fields: {:struct, [error: :string]}]`
+      preserves `fields.error` even if it first appears after the inference window.
+      A non-empty schema takes precedence over `:infer_schema_length`. Omitting
+      this option or passing `[]` uses schema inference.
+
     * `:infer_schema_length` - Maximum number of rows read for schema inference.
       Setting this to nil will do a full table scan and will be slow (default: `1000`).
 
@@ -1582,13 +1588,14 @@ defmodule Explorer.DataFrame do
       Keyword.validate!(opts,
         config: nil,
         batch_size: 1000,
+        schema: [],
         infer_schema_length: @default_infer_schema_length
       )
 
     backend = backend_from_options!(backend_opts)
 
     with {:ok, entry} <- normalise_entry(filename, opts[:config]) do
-      args = [entry, opts[:infer_schema_length], opts[:batch_size]]
+      args = [entry, opts[:infer_schema_length], opts[:batch_size], check_dtypes!(opts[:schema])]
       Shared.apply_init(backend, :from_ndjson, args, backend_opts)
     end
   end
@@ -1700,11 +1707,12 @@ defmodule Explorer.DataFrame do
     opts =
       Keyword.validate!(opts,
         batch_size: 1000,
+        schema: [],
         infer_schema_length: @default_infer_schema_length
       )
 
     backend = backend_from_options!(backend_opts)
-    args = [contents, opts[:infer_schema_length], opts[:batch_size]]
+    args = [contents, opts[:infer_schema_length], opts[:batch_size], check_dtypes!(opts[:schema])]
     Shared.apply_init(backend, :load_ndjson, args, backend_opts)
   end
 
