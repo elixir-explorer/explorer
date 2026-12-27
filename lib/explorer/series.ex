@@ -20,7 +20,8 @@ defmodule Explorer.Series do
     * `{:naive_datetime, precision}` - Naive DateTime type with millisecond/microsecond/nanosecond
       precision that unwraps to `Elixir.NaiveDateTime`
     * `{:datetime, precision, time_zone}` - DateTime type with millisecond/microsecond/nanosecond
-      precision that unwraps to `Elixir.DateTime`
+      precision that unwraps to `Elixir.DateTime`. You can compare a series of this type
+      with a `DateTime` in the same time zone.
     * `{:duration, precision}` - Duration type with millisecond/microsecond/nanosecond
       precision that unwraps to `Explorer.Duration`
     * `{:f, size}` - a 64-bit or 32-bit floating point number
@@ -4638,8 +4639,22 @@ defmodule Explorer.Series do
   """
   @doc type: :element_wise
   @spec equal(
-          left :: Series.t() | number() | Date.t() | NaiveDateTime.t() | boolean() | String.t(),
-          right :: Series.t() | number() | Date.t() | NaiveDateTime.t() | boolean() | String.t()
+          left ::
+            Series.t()
+            | number()
+            | Date.t()
+            | NaiveDateTime.t()
+            | DateTime.t()
+            | boolean()
+            | String.t(),
+          right ::
+            Series.t()
+            | number()
+            | Date.t()
+            | NaiveDateTime.t()
+            | DateTime.t()
+            | boolean()
+            | String.t()
         ) :: Series.t()
   def equal(left, right) do
     if args = cast_for_comparable_operation(left, right) do
@@ -4707,8 +4722,22 @@ defmodule Explorer.Series do
   """
   @doc type: :element_wise
   @spec not_equal(
-          left :: Series.t() | number() | Date.t() | NaiveDateTime.t() | boolean() | String.t(),
-          right :: Series.t() | number() | Date.t() | NaiveDateTime.t() | boolean() | String.t()
+          left ::
+            Series.t()
+            | number()
+            | Date.t()
+            | NaiveDateTime.t()
+            | DateTime.t()
+            | boolean()
+            | String.t(),
+          right ::
+            Series.t()
+            | number()
+            | Date.t()
+            | NaiveDateTime.t()
+            | DateTime.t()
+            | boolean()
+            | String.t()
         ) :: Series.t()
   def not_equal(left, right) do
     if args = cast_for_comparable_operation(left, right) do
@@ -4747,8 +4776,8 @@ defmodule Explorer.Series do
   """
   @doc type: :element_wise
   @spec greater(
-          left :: Series.t() | number() | Date.t() | NaiveDateTime.t(),
-          right :: Series.t() | number() | Date.t() | NaiveDateTime.t()
+          left :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t(),
+          right :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t()
         ) :: Series.t()
   def greater(left, right) do
     if args = cast_for_ordered_operation(left, right) do
@@ -4787,8 +4816,8 @@ defmodule Explorer.Series do
   """
   @doc type: :element_wise
   @spec greater_equal(
-          left :: Series.t() | number() | Date.t() | NaiveDateTime.t(),
-          right :: Series.t() | number() | Date.t() | NaiveDateTime.t()
+          left :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t(),
+          right :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t()
         ) :: Series.t()
   def greater_equal(left, right) do
     if args = cast_for_ordered_operation(left, right) do
@@ -4827,8 +4856,8 @@ defmodule Explorer.Series do
   """
   @doc type: :element_wise
   @spec less(
-          left :: Series.t() | number() | Date.t() | NaiveDateTime.t(),
-          right :: Series.t() | number() | Date.t() | NaiveDateTime.t()
+          left :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t(),
+          right :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t()
         ) :: Series.t()
   def less(left, right) do
     if args = cast_for_ordered_operation(left, right) do
@@ -4867,8 +4896,8 @@ defmodule Explorer.Series do
   """
   @doc type: :element_wise
   @spec less_equal(
-          left :: Series.t() | number() | Date.t() | NaiveDateTime.t(),
-          right :: Series.t() | number() | Date.t() | NaiveDateTime.t()
+          left :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t(),
+          right :: Series.t() | number() | Date.t() | NaiveDateTime.t() | DateTime.t()
         ) :: Series.t()
   def less_equal(left, right) do
     if args = cast_for_ordered_operation(left, right) do
@@ -4929,6 +4958,10 @@ defmodule Explorer.Series do
     end
   end
 
+  defp cast_for_comparable_operation(left, right)
+       when K.or(is_struct(left, DateTime), is_struct(right, DateTime)),
+       do: cast_for_ordered_operation(left, right)
+
   defp cast_for_comparable_operation(%Series{dtype: dtype} = series, value) do
     if dtype = cast_to_comparable_series(dtype, value) do
       [series, from_same_value(series, value, dtype)]
@@ -4972,6 +5005,22 @@ defmodule Explorer.Series do
       nil
     end
   end
+
+  defp cast_for_ordered_operation(
+         %Series{dtype: {:datetime, _, tz}} = series,
+         %DateTime{time_zone: tz} = value
+       ) do
+    # Keep the UTC offset when local time repeats at the end of daylight saving time.
+    timestamp = DateTime.to_unix(value, :microsecond)
+    scalar = from_same_value(series, timestamp, {:datetime, :microsecond, tz})
+    enforce_highest_precision([series, scalar])
+  end
+
+  defp cast_for_ordered_operation(
+         %DateTime{time_zone: tz} = value,
+         %Series{dtype: {:datetime, _, tz}} = series
+       ),
+       do: Enum.reverse(cast_for_ordered_operation(series, value))
 
   defp cast_for_ordered_operation(%Series{dtype: dtype} = series, value) do
     if dtype = cast_to_ordered_series(dtype, value) do

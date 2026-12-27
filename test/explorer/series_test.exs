@@ -876,6 +876,25 @@ defmodule Explorer.SeriesTest do
   end
 
   describe "equal/2" do
+    test "distinguish the two occurrences of a repeated local time" do
+      zone = "America/New_York"
+      {:ambiguous, first, second} = DateTime.from_naive(~N[2025-11-02 01:30:00], zone)
+      times = Enum.map([first, second], &DateTime.to_unix(&1, :millisecond))
+      series = Series.from_list(times, dtype: {:datetime, :millisecond, zone})
+
+      assert Series.to_list(Series.equal(series, first)) == [true, false]
+      assert Series.to_list(Series.equal(second, series)) == [false, true]
+    end
+
+    test "preserve microseconds when comparing a millisecond series with a DateTime" do
+      series =
+        Series.from_list([~U[2025-01-02 00:00:00Z]], dtype: {:datetime, :millisecond, "Etc/UTC"})
+
+      value = ~U[2025-01-02 00:00:00.000001Z]
+
+      assert Series.equal(series, value) |> Series.to_list() == [false]
+    end
+
     test "compare boolean series" do
       s1 = Series.from_list([true, false, true])
       s2 = Series.from_list([false, true, true])
@@ -1188,6 +1207,14 @@ defmodule Explorer.SeriesTest do
   end
 
   describe "greater_equal/2" do
+    test "compare a datetime series with a DateTime on either side" do
+      cutoff = ~U[2025-01-02 00:00:00Z]
+      series = Series.from_list([~U[2025-01-01 00:00:00Z], cutoff, nil])
+
+      assert Series.greater_equal(series, cutoff) |> Series.to_list() == [false, true, nil]
+      assert Series.greater_equal(cutoff, series) |> Series.to_list() == [true, true, nil]
+    end
+
     test "compare integer series" do
       s1 = Series.from_list([1, 0, 2])
       s2 = Series.from_list([1, 0, 3])
